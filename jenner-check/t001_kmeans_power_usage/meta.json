@@ -1,0 +1,7 @@
+{
+  "bundle": "t001_kmeans_power_usage",
+  "source_file": "K-means Clustering in SAS.sas",
+  "source_blob_sha": "784cc0ca6930ce9dd88f1ba529cb151229a4f079",
+  "source_commit": "a01a7cbe410c837665705ca3395bdc02f9ec0400",
+  "notes": "PROC FASTCLUS k=6 on power usage data, with and without IQR outlier removal; PROC IMPORT of the xlsx replaced by a datalines sample (96 of 1440 rows), ODS PDF path dropped; analysis steps unchanged."
+}

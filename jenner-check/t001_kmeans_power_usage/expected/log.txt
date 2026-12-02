@@ -1,0 +1,109 @@
+1          /* cap input rows for the captured run */
+2          options obs=100;
+NOTE: Option OBS changed to 100.
+3
+4          /* Sample of power_usage data.xlsx (every 15th row, 96 of 1440 rows) */
+5          data power;
+6            input Time Global_active_power Global_reactive_power Voltage Global_intensity Sub_metering_1 Sub_metering_2 Sub_metering_3;
+7            datalines;
+104        ;
+105        run;
+NOTE: DATA WORK.POWER
+
+NOTE: Processing inline DATALINES (96 lines)
+
+NOTE: The data set WORK.POWER has 96 observations and 8 variables.
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+106
+107        proc print data=power; run;
+NOTE: PROC PRINT data=WORK.POWER
+
+NOTE: PROC PRINT completed: 96 observations printed, 8 variables
+
+NOTE: There were 96 observations read from the data set WORK.POWER.
+NOTE: PROC PRINT elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+108        proc univariate data=power normal plot;
+109        var Global_active_power Global_reactive_power Global_intensity;
+110        run;
+NOTE: PROC UNIVARIATE
+NOTE: ODS plot written: ./ods_output/univariate_plots_global_active_power.svg
+NOTE: ODS plot written: ./ods_output/univariate_plots_global_reactive_power.svg
+NOTE: ODS plot written: ./ods_output/univariate_plots_global_intensity.svg
+111        *1. Perform K-means clustering on power-usage data with k=6 between
+112        *global_active_power, global_reactive_power, and global_intensity variables;
+113        *cluster run with outliers, max=6;
+114        proc fastclus data=power maxclusters=6 out=clust  MAXITER=20;
+115        var Global_active_power Global_reactive_power Global_intensity;
+116        run;
+NOTE: PROC FASTCLUS data=WORK.POWER maxclusters=6
+
+117        *2. How many iterations are performed? What are the initial and final centroids for Cluster 2?;
+118        *5 interations performed;
+119        *Cluster 2 initial seeds are:
+120        *Global_active_power = 4.96800000,
+121        *Global_reactive_power = 0.00000000,
+122        *Global_intensity = 20.80000000;
+123        *Cluster 2 final centroids are:
+124        *Global_active_power = 4.61846341,
+125        *Global_reactive_power = 0.10346341,
+126        *Global_intensity = 19.62439024;
+127
+128        *3. Report Cubic Clustering Criterion of this clustering? CCC=1.268
+129        *Does this value suggest a good quality Clustering?
+130        *Values between 0 and 2 indicate potential clusters, but they should be taken with caution;
+131        *If not, suggest what can be done to improve the quality of clustering with proper reasoning.
+132        *We can improve the quality of clustering by removing outliers. Outliers are observations that fall
+133        *below Q1 - 1.5(IQR) or above Q3 + 1.5(IQR).
+134        *Here, IQR = Q3 - Q1;
+135        *Global_active_power: Q1=1.804, Q3=3.308, IQR =1.504, 1.804 - 1.5(1.504)= -.452, 3.308 + 1.5(1.504)=5.564;
+136        *Global_reactive_power: Q1=0.051, Q3 =0.176, IQR =0.125, 0.051 - 1.5(0.125)= -0.1365, 0.176 + 1.5(0.125)=0.3635;
+137        *Global_intensity: Q1=7.8, Q3=14.0, IQR =6.2, 7.8 - 1.5(6.2)= -1.5, 14 + 1.5(6.2)=23.3;
+138        data mod_power; set power;
+139        if Global_active_power > 5.564 then delete;
+140        if Global_active_power < -.452 then delete;
+141        if Global_reactive_power > 0.3635 then delete;
+142        if Global_reactive_power < -0.1365 then delete;
+143        if Global_intensity > 23.3 then delete;
+144        if Global_intensity < -1.5 then delete;
+145        run;
+NOTE: DATA WORK.MOD_POWER
+
+
+NOTE: There were 96 observations read from the data set WORK.POWER.
+NOTE: The data set WORK.MOD_POWER has 90 observations and 8 variables.
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+146        *NOTE: There were 1440 observations read from the data set WORK.POWER.
+147        *NOTE: The data set WORK.MOD_POWER has 1357 observations and 8 variables.;
+148        proc print data=mod_power; run;
+NOTE: PROC PRINT data=WORK.MOD_POWER
+
+NOTE: PROC PRINT completed: 90 observations printed, 8 variables
+
+NOTE: There were 90 observations read from the data set WORK.MOD_POWER.
+NOTE: PROC PRINT elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+149        *4. Perform K-means clustering with K=6 (after steps suggested in c) and comment on the quality of clustering.
+150        *cluster run without outliers, max=6;
+151        proc fastclus data=mod_power maxclusters=6 out=clust  MAXITER=20;
+152        var Global_active_power Global_reactive_power Global_intensity;
+153        run;
+NOTE: PROC FASTCLUS data=WORK.MOD_POWER maxclusters=6
+
+154        *The CCC after outliers were removed=23.803. This suggest much higher clustering quality than the CCC
+155        *before outliers were removed which was 1.268.
+156
+157        *5. What are the similarity and dissimilarity measures in SAS output for Cluster 4? (Hint: Look into
+158        *Cluster Summary table)
+159        *For cluster 4, RMS Std Deviation (similarity) = 0.6293. Cluster 4 has a higher than average of all
+160        *clusters similarity measure.
+161        *Maximum Distance from Seed to Observation=2.3578, Distance Between Cluster Centroids=3.1966
+162        *For cluster 4, the difference between max distance from seed to obs and the distance between cluster
+163        *centriods (dissimilarity)is 0.8388. This lower than the average dissimilarity of all clusters (1.1976)
+164        *but it is still significant and not the lowest cluster in terms of dissimilarity.;
